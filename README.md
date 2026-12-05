@@ -47,7 +47,48 @@ The [project page](https://urielmalka.github.io/3D-Point-Cloud-Reconstruction-fr
 
 ## Results
 
-RESULTS_TABLE
+Measured on 512 fixed test scenes from a separate random seed, never used for training or for choosing checkpoints. F-score counts a point as correct when it lies within 2% of the scene's depth from the true surface.
+
+| Test metric | Baseline (no back-surface head) | + back-surface head, 2 M scenes | **+ fine-tuning, 4 M scenes** |
+|---|---|---|---|
+| Hidden-surface F-score ↑ | 0.523 | 0.637 | **0.673** |
+| Visible-surface F-score ↑ | 0.478 | 0.597 | **0.636** |
+| Whole-cloud F-score ↑ | 0.606 | 0.689 | **0.720** |
+| Chamfer distance ↓ | 0.461 | 0.390 | **0.359** |
+| Side-view coverage (90°) ↑ | 0.748 | 0.821 | **0.832** |
+| Object thickness error ↓ | 0.502 | 0.314 | **0.279** |
+| Front depth error ↓ | 0.658 | 0.519 | **0.476** |
+| Colour error (0–255) ↓ | 3.20 | 2.89 | **2.81** |
+
+- **Every metric improves** from the baseline to the final model. Fine-tuning on 2 M more scenes adds +0.037 hidden-surface F-score (95% confidence interval +0.026 to +0.049).
+- **Thickness:** the back-surface head is what fixes the flat-shell problem. In single-object scenes the final model's per-object thickness error is 0.107, against 0.286 for the baseline.
+- **Thickness error** is the per-object |predicted ÷ true front-to-back extent − 1|. **Side-view coverage** is the share of the true silhouette covered when the cloud is viewed from 90° to the side.
+- The [project page](https://urielmalka.github.io/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image/#examples) has interactive 3D examples, including failure cases.
+
+## Pretrained model
+
+`checkpoints/best.pt` (55 MB) is the final model from the results table. It was trained on 2 M + 2 M streamed scenes and has 13.6 M parameters. The network definition is in `model/2dTo3dModel.py`.
+
+```bash
+pip install -r requirements.txt
+python predict.py my_image.png            # writes my_image.ply: 8,192 colored points
+python predict.py my_image.png --out cloud.ply --fov 50 --device cuda
+```
+
+- **Input:** any image. It is center-cropped to a square and resized to 256 × 256. `--fov` is the camera's vertical field of view (50° in training).
+- **Output:** a PLY point cloud in the camera frame (+x right, +y down, +z forward). Each point has its predicted color and a `kind` property: 0 = visible surface, 2 = back surface, 1 = other hidden surfaces. It opens in MeshLab, CloudCompare or Blender.
+- **Expectations:** the model was trained only on simulator renders of simple shapes on a ground plane. It works on images like the ones above, but not on real photos, and shapes outside the 12 training types come out much worse.
+
+To use it in Python:
+
+```python
+from predict import load_model, load_image
+import torch, math
+model = load_model("checkpoints/best.pt", torch.device("cpu"))
+f = 128 / math.tan(math.radians(25))                       # 50° vertical field of view
+K = torch.tensor([[[f, 0, 128], [0, f, 128], [0, 0, 1]]])
+points = model(load_image("my_image.png"), K)[0]           # [8192, 6] = x y z r g b
+```
 
 ## Interactive scene viewer
 
@@ -63,7 +104,7 @@ The window opens at 50% × 50% of the screen. Drag the dividers between the pane
 
 ### Running it
 
-The viewer is a front end. Rendering and inference happen in a back end (`tools/scene_worker.py`) that needs the simulator, the model code and a trained checkpoint; these are not part of this repository. The back end can run on a GPU server, with the GUI on your own computer:
+The viewer is a front end. Rendering and inference happen in a back end (`tools/scene_worker.py`) that needs the scene simulator and the training code, which are not part of this repository, plus a checkpoint such as `checkpoints/best.pt`. The back end can run on a GPU server, with the GUI on your own computer:
 
 ```bash
 # GUI on this computer, back end on a server over ssh
@@ -78,6 +119,10 @@ bash tools/run_viewer.sh --python /path/to/python-with-torch --project /path/to/
 ## Repository layout
 
 ```
+checkpoints/best.pt       pretrained model (55 MB)
+model/2dTo3dModel.py      network definition
+predict.py                image -> colored point cloud (.ply)
+requirements.txt          dependencies of predict.py
 tools/
   scene_viewer.py         interactive viewer (PyQt6 + pyqtgraph)
   scene_worker.py         its back end: render a scene, run the network, return points as JSON

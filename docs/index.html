@@ -110,7 +110,7 @@ footer{padding:36px 0 50px;color:var(--mute);font-size:14px;border-top:1px solid
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>Single-image 3D point clouds</b><a href="#examples">Examples</a><a href="#method">Method</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#viewer">Try it</a><a href="https://github.com/urielmalka/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image">GitHub</a></div></nav>
+<nav><div class="wrap"><b>Single-image 3D point clouds</b><a href="#examples">Examples</a><a href="#method">Method</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#model">Model</a><a href="#viewer">Try it</a><a href="https://github.com/urielmalka/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image">GitHub</a></div></nav>
 
 <header class="hero"><div class="wrap hero-grid">
   <div>
@@ -118,6 +118,7 @@ footer{padding:36px 0 50px;color:var(--mute);font-size:14px;border-top:1px solid
     <p class="lead">A deep learning model that looks at a single RGB image and predicts 8,192 colored 3D points, covering both the surfaces the camera sees <em>and the ones it cannot</em>: the back, the sides and the parts hidden behind other objects.</p>
     <div class="btns">
       <a class="btn primary" href="#examples">Explore the examples</a>
+      <a class="btn" href="#model">Download the model</a>
       <a class="btn" href="https://github.com/urielmalka/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image">View code on GitHub</a>
     </div>
     <div class="facts">
@@ -292,7 +293,7 @@ footer{padding:36px 0 50px;color:var(--mute);font-size:14px;border-top:1px solid
       <h3>What improved</h3>
       <ul class="clean">
         <li><b>Thickness:</b> earlier versions produced a flat "shell" behind the visible surface. The back-surface head recovers how deep each object is, so side views fill in.</li>
-        <li><b>More data keeps helping:</b> going from 100 k to 2 M streamed scenes raised hidden-point F from 0.54 to 0.64; scores were still rising at the end.</li>
+        <li><b>More data keeps helping:</b> hidden-surface F-score rose from 0.54 after 100 k streamed scenes to 0.64 after 2 M and 0.67 after 4 M, with the gains now slowing.</li>
         <li><b>Cleaner geometry overall:</b> front depth, Chamfer distance and colour error all improved together; nothing was traded away.</li>
       </ul>
     </div>
@@ -302,6 +303,26 @@ footer{padding:36px 0 50px;color:var(--mute);font-size:14px;border-top:1px solid
         <li><b>Synthetic scenes only:</b> simple shapes on a ground plane; it has not been trained on real photos.</li>
         <li><b>Whole-object depth errors:</b> when the model misjudges how far away an object is, the whole object shifts (see the failure examples above).</li>
         <li><b>Crowded scenes are harder:</b> small, distant or partly hidden objects get fewer points and less accurate backs.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="model"><div class="wrap">
+  <h2>Use the pretrained model</h2>
+  <p class="sub">The final model from the results table is included in the repository: <code>checkpoints/best.pt</code> (55 MB, 13.6 M parameters). One command turns an image into a colored point cloud you can open in MeshLab, CloudCompare or Blender.</p>
+  <div class="two">
+<pre><code>git clone https://github.com/urielmalka/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image
+cd 3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image
+pip install -r requirements.txt
+
+python predict.py my_image.png        # -> my_image.ply, 8,192 colored points</code></pre>
+    <div>
+      <ul class="clean">
+        <li><b>Input:</b> any image, center-cropped and resized to 256 × 256. <code>--fov</code> sets the camera's vertical field of view (50° in training).</li>
+        <li><b>Output:</b> a PLY file in the camera frame. Every point has its predicted color and a type: visible surface, back surface or other hidden surface.</li>
+        <li><b>Runs on CPU or GPU</b> (<code>--device cuda</code>).</li>
+        <li><b>Scope:</b> trained only on simulator scenes of simple shapes. Expect good results on images like the examples above, not on real photos.</li>
       </ul>
     </div>
   </div>
