@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Point Cloud Reconstruction from a Single RGB Image</title>
+<meta name="description" content="A deep learning model that turns one RGB image into a colored 3D point cloud, including the surfaces the camera cannot see.">
+<style>
+:root{
+  --bg:#fbfbf9;--bg2:#f2f1ec;--card:#ffffff;--ink:#1c1c1a;--ink2:#4a4945;--mute:#7a7972;--line:#e3e1da;
+  --acc:#2563c9;--acc2:#e8792b;--vis:#2a6fdb;--anc:#ec8c21;--free:#8c59bf;--gt:#737373;
+  --radius:12px;--max:1120px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141413;--bg2:#1b1b19;--card:#1f1f1d;--ink:#eceae4;--ink2:#c2c0b8;--mute:#8e8c85;--line:#33322e;
+  --acc:#6fa3f7;--acc2:#f2a061;
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:22px;align-items:center;height:52px;font-size:14px}
+nav b{font-weight:650;margin-right:auto;color:var(--ink)}
+nav a{color:var(--ink2)}
+header.hero{padding:56px 0 24px}
+.hero-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:center}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.12;letter-spacing:-.02em;margin:0 0 16px}
+h1 em{font-style:normal;color:var(--acc)}
+.lead{font-size:18px;color:var(--ink2);margin:0 0 24px;max-width:34em}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:550;font-size:15px}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+.facts{display:flex;gap:24px;margin-top:30px;flex-wrap:wrap}
+.facts div{font-size:13px;color:var(--mute)}.facts b{display:block;font-size:22px;color:var(--ink);font-weight:650;letter-spacing:-.01em}
+.hero-view{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;aspect-ratio:1.1}
+.hero-view canvas{width:100%;height:100%;display:block;cursor:grab}
+.hero-view .inset{position:absolute;left:14px;top:14px;width:30%;border-radius:10px;border:3px solid var(--card);box-shadow:0 4px 18px rgba(0,0,0,.18)}
+.hero-view .tag{position:absolute;right:14px;bottom:12px;font-size:12px;color:var(--mute);background:var(--card);padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+.hero-view .arrow{position:absolute;left:calc(14px + 30% + 10px);top:calc(14px + 9%);font-size:13px;color:var(--mute)}
+section{padding:64px 0;border-top:1px solid var(--line)}
+section.alt{background:var(--bg2)}
+h2{font-size:28px;letter-spacing:-.015em;margin:0 0 10px}
+.sub{color:var(--ink2);margin:0 0 28px;max-width:46em}
+h3{font-size:17px;margin:0 0 6px}
+/* gallery */
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.thumb{width:86px;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;background:none;padding:0;position:relative}
+.thumb img{width:100%;display:block}
+.thumb.on{border-color:var(--acc)}
+.thumb span{position:absolute;left:0;right:0;bottom:0;font-size:10px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.65));padding:10px 4px 3px;text-align:left}
+.panels{display:grid;grid-template-columns:.8fr 1fr 1fr;gap:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.panel h4{margin:0;padding:9px 14px;font-size:13px;font-weight:600;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.panel h4 span{color:var(--mute);font-weight:450}
+.panel canvas{width:100%;aspect-ratio:1;display:block;cursor:grab;touch-action:none}
+.panel canvas:active{cursor:grabbing}
+.panel img{width:100%;display:block;image-rendering:pixelated}
+.panel .meta{padding:12px 14px;font-size:14px;color:var(--ink2)}
+.meta b{color:var(--ink)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;font-size:14px;color:var(--mute)}
+.controls button{font:inherit;font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.controls button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px;min-height:20px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+/* pipeline */
+.pipe{display:grid;grid-template-columns:auto 26px auto 26px 1fr 26px auto;align-items:center;gap:0;margin:8px 0 30px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;font-size:14px;color:var(--ink2)}
+.box b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
+.arr{text-align:center;color:var(--mute);font-size:20px}
+.branches{display:flex;flex-direction:column;gap:10px}
+.branches .box{border-left:4px solid var(--c)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+.card p{margin:0;color:var(--ink2);font-size:15px}
+.arch-scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+svg.arch{width:100%;min-width:880px;display:block;font-family:inherit}
+.arch .bx{fill:var(--bg2);stroke:var(--line);stroke-width:1.2}
+.arch .bx.vis{stroke:var(--vis);stroke-width:2}.arch .bx.anc{stroke:var(--anc);stroke-width:2}.arch .bx.free{stroke:var(--free);stroke-width:2}
+.arch .bx.out{fill:var(--ink);stroke:var(--ink)}.arch text.o,.arch text.o tspan{fill:var(--bg)}
+.arch .t{font-size:13px;fill:var(--ink2);text-anchor:middle}.arch .b{font-weight:650;fill:var(--ink)}
+.arch .s{font-size:11px;fill:var(--mute);text-anchor:middle}
+.arch .ct{font-size:12px;font-weight:650;fill:var(--mute);text-anchor:middle;letter-spacing:.06em;text-transform:uppercase}
+.arch .ar{fill:none;stroke:var(--mute);stroke-width:1.4;marker-end:url(#ah)}.arch .ar.dash{stroke-dasharray:4 3}
+.arch .ahead{fill:var(--mute)}
+table.params td{padding:7px 14px}
+/* results */
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+th,td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:13px;color:var(--mute);font-weight:600;background:var(--bg2)}
+tbody tr:last-child td{border-bottom:none}
+td.best{font-weight:700;color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+ul.clean{padding-left:18px;margin:0;color:var(--ink2)}ul.clean li{margin:6px 0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;overflow:auto;font-size:13.5px;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+.shot{width:100%;border-radius:var(--radius);border:1px solid var(--line);display:block}
+footer{padding:36px 0 50px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media (max-width:900px){
+  .hero-grid,.two{grid-template-columns:1fr}
+  .panels{grid-template-columns:1fr}
+  .cards{grid-template-columns:1fr}
+  .pipe{grid-template-columns:1fr}.arr{transform:rotate(90deg)}
+  nav a{display:none}
+}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>Single-image 3D point clouds</b><a href="#examples">Examples</a><a href="#method">Method</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#viewer">Try it</a><a href="https://github.com/urielmalka/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image">GitHub</a></div></nav>
+
+<header class="hero"><div class="wrap hero-grid">
+  <div>
+    <h1>One photo in.<br><em>A full colored 3D point cloud</em> out.</h1>
+    <p class="lead">A deep learning model that looks at a single RGB image and predicts 8,192 colored 3D points, covering both the surfaces the camera sees <em>and the ones it cannot</em>: the back, the sides and the parts hidden behind other objects.</p>
+    <div class="btns">
+      <a class="btn primary" href="#examples">Explore the examples</a>
+      <a class="btn" href="https://github.com/urielmalka/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image">View code on GitHub</a>
+    </div>
+    <div class="facts">
+      <div><b>1 image</b>256 × 256 RGB + camera</div>
+      <div><b>8,192</b>colored 3D points</div>
+      <div><b id="fact-frames">4 M</b>training scenes, generated live</div>
+      <div><b>13.6 M</b>parameters</div>
+    </div>
+  </div>
+  <div class="hero-view" id="hero">
+    <canvas id="c_hero"></canvas>
+    <img class="inset" id="hero_img" alt="input image">
+    <span class="arrow">← input image</span>
+    <span class="tag">predicted 3D points · drag to rotate</span>
+  </div>
+</div></header>
+
+<section id="examples"><div class="wrap">
+  <h2>Interactive examples</h2>
+  <p class="sub">Test images the model never saw during training. Drag any 3D view to rotate; the prediction and the ground truth turn together so you can compare the same angle. Try <b>Side view</b> to see how well it guesses the hidden back of each object.</p>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="panels">
+    <div class="panel"><h4>Input image</h4><img id="g_img" alt="input image"><div class="meta" id="g_meta"></div></div>
+    <div class="panel"><h4>Model prediction <span>8,192 points</span></h4><canvas id="c_pred"></canvas></div>
+    <div class="panel"><h4>Ground truth <span>true surface</span></h4><canvas id="c_gt"></canvas></div>
+  </div>
+  <div class="controls">
+    <button id="b_cam" class="on">Camera view</button><button id="b_side">Side view</button><button id="b_top">Top view</button>
+    <button id="b_spin">Auto-rotate</button>
+    <span style="margin-left:12px">Colour:</span><button id="b_rgb" class="on">Predicted RGB</button><button id="b_kind">Point type</button>
+  </div>
+  <div class="legend" id="legend"></div>
+</div></section>
+
+<section id="method" class="alt"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="sub">The model splits the job in two: points on surfaces the camera sees can be placed precisely from a predicted depth map, while points on hidden surfaces must be imagined from what the object looks like. A third head predicts how thick each object is, which closes the back.</p>
+  <div class="pipe">
+    <div class="box"><b>Input</b>RGB image<br>256 × 256<br>+ camera intrinsics</div>
+    <div class="arr">→</div>
+    <div class="box"><b>Encoder</b>ResNet-18<br>+ feature pyramid<br>(4 scales)</div>
+    <div class="arr">→</div>
+    <div class="branches">
+      <div class="box" style="--c:var(--vis)"><b>Visible surfaces · 4,096 points</b>Depth and object-mask heads; foreground pixels are lifted to 3D with the camera intrinsics.</div>
+      <div class="box" style="--c:var(--anc)"><b>Back surface · 2,048 points</b>Predicts each object's thickness along every camera ray and places a point where the ray leaves the object.</div>
+      <div class="box" style="--c:var(--free)"><b>Hidden surfaces · 2,048 points</b>512 learned queries attend to image features in a Transformer decoder; each emits a small patch of 3D points.</div>
+    </div>
+    <div class="arr">→</div>
+    <div class="box"><b>Output</b>8,192 points<br>x y z + r g b<br>in camera space</div>
+  </div>
+  <div class="cards">
+    <div class="card"><h3>Trained on a simulator</h3><p>A custom OpenGL renderer builds random scenes of 1–3 objects (12 shape types, random sizes, colours, lighting from noon to sunset) and provides perfect labels: depth, masks, surface points and back-surface depth.</p></div>
+    <div class="card"><h3>Unlimited data, nothing stored</h3><p>Scenes are rendered on the fly and streamed straight into training, so the model never sees the same image twice. The final model was trained on about 4 million scenes, none of them saved to disk.</p></div>
+    <div class="card"><h3>Robust to sensor noise</h3><p>Every training image gets realistic camera noise (read and shot noise), and the model learns to output clean colours: noise on object pixels drops about 5× compared with the input.</p></div>
+  </div>
+  <div class="cards" style="margin-top:16px">
+    <div class="card"><h3>Losses</h3><p>Chamfer distance on visible and hidden points, depth and mask losses, colour loss against the nearest true point, and a Smooth-L1 loss on thickness and back-surface depth.</p></div>
+    <div class="card"><h3>Scale-free</h3><p>All 3D losses are divided by each scene's median depth, so near and far scenes count equally and the model predicts metric camera-space coordinates.</p></div>
+    <div class="card"><h3>Size</h3><p>About 13.6 M parameters. One RTX 5060 Ti trains it at roughly 75 scenes per second, with images rendered on the fly.</p></div>
+  </div>
+</div></section>
+
+
+<section id="architecture"><div class="wrap">
+  <h2>Network architecture</h2>
+  <p class="sub">A single network with a shared image encoder and three point generators. Everything runs in one forward pass (about 13.6 M parameters). Tensor sizes are for one 256 × 256 image.</p>
+  <div class="arch-scroll">
+  <svg class="arch" viewBox="0 0 1100 560" role="img" aria-label="Network architecture diagram">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
+    </defs>
+    <!-- column titles -->
+    <text class="ct" x="70" y="28">Input</text>
+    <text class="ct" x="235" y="28">ResNet-18 encoder</text>
+    <text class="ct" x="425" y="28">Feature pyramid</text>
+    <text class="ct" x="665" y="28">Heads</text>
+    <text class="ct" x="905" y="28">3D points</text>
+    <text class="ct" x="1045" y="28">Output</text>
+
+    <!-- input -->
+    <rect class="bx" x="10" y="215" width="120" height="120" rx="10"/>
+    <text class="t" x="70" y="250"><tspan class="b" x="70">RGB image</tspan><tspan x="70" dy="18">3 × 256 × 256</tspan><tspan x="70" dy="26" class="b">camera K</tspan><tspan x="70" dy="18">3 × 3</tspan></text>
+
+    <!-- encoder -->
+    <g class="enc">
+      <rect class="bx" x="160" y="60"  width="150" height="62" rx="9"/><text class="t" x="235" y="86"><tspan class="b" x="235">stem + layer1</tspan><tspan x="235" dy="18">64 ch · 64 × 64</tspan></text>
+      <rect class="bx" x="160" y="160" width="150" height="62" rx="9"/><text class="t" x="235" y="186"><tspan class="b" x="235">layer2</tspan><tspan x="235" dy="18">128 ch · 32 × 32</tspan></text>
+      <rect class="bx" x="160" y="260" width="150" height="62" rx="9"/><text class="t" x="235" y="286"><tspan class="b" x="235">layer3</tspan><tspan x="235" dy="18">256 ch · 16 × 16</tspan></text>
+      <rect class="bx" x="160" y="360" width="150" height="62" rx="9"/><text class="t" x="235" y="386"><tspan class="b" x="235">layer4</tspan><tspan x="235" dy="18">512 ch · 8 × 8</tspan></text>
+    </g>
+    <path class="ar" d="M130,250 C145,250 145,91 158,91"/>
+    <path class="ar" d="M235,122 V158"/><path class="ar" d="M235,222 V258"/><path class="ar" d="M235,322 V358"/>
+
+    <!-- FPN -->
+    <rect class="bx" x="350" y="60"  width="150" height="62" rx="9"/><text class="t" x="425" y="86"><tspan class="b" x="425">P2</tspan><tspan x="425" dy="18">128 ch · 64 × 64</tspan></text>
+    <rect class="bx" x="350" y="160" width="150" height="62" rx="9"/><text class="t" x="425" y="186"><tspan class="b" x="425">P3</tspan><tspan x="425" dy="18">128 ch · 32 × 32</tspan></text>
+    <rect class="bx" x="350" y="260" width="150" height="62" rx="9"/><text class="t" x="425" y="286"><tspan class="b" x="425">P4</tspan><tspan x="425" dy="18">128 ch · 16 × 16</tspan></text>
+    <rect class="bx" x="350" y="360" width="150" height="62" rx="9"/><text class="t" x="425" y="386"><tspan class="b" x="425">P5</tspan><tspan x="425" dy="18">128 ch · 8 × 8</tspan></text>
+    <path class="ar" d="M310,91 H348"/><path class="ar" d="M310,191 H348"/><path class="ar" d="M310,291 H348"/><path class="ar" d="M310,391 H348"/>
+    <path class="ar up" d="M425,358 V324"/><path class="ar up" d="M425,258 V224"/><path class="ar up" d="M425,158 V124"/>
+    <text class="s" x="432" y="146" text-anchor="start">top-down</text>
+
+    <!-- dense heads on P2 -->
+    <rect class="bx vis" x="540" y="44"  width="250" height="44" rx="9"/><text class="t" x="665" y="71"><tspan class="b">Depth head</tspan> → depth map</text>
+    <rect class="bx vis" x="540" y="96"  width="250" height="44" rx="9"/><text class="t" x="665" y="123"><tspan class="b">Mask head</tspan> → object mask</text>
+    <rect class="bx anc" x="540" y="148" width="250" height="44" rx="9"/><text class="t" x="665" y="175"><tspan class="b">Back-surface head</tspan> → thickness</text>
+    <rect class="bx" x="540" y="200" width="250" height="44" rx="9"/><text class="t" x="665" y="219"><tspan class="b">Colour head</tspan> → clean RGB</text><text class="s" x="665" y="236">full-res image + P2 context; removes noise</text>
+    <path class="ar" d="M500,91 C520,91 520,66 538,66"/><path class="ar" d="M500,91 C522,91 522,118 538,118"/>
+    <path class="ar" d="M500,91 C524,91 524,170 538,170"/><path class="ar" d="M500,91 C526,91 526,222 538,222"/>
+
+    <!-- transformer branch on P4 -->
+    <rect class="bx free" x="540" y="270" width="250" height="44" rx="9"/><text class="t" x="665" y="289"><tspan class="b">256 image tokens</tspan></text><text class="s" x="665" y="306">P4 16 × 16 + 2D sine positions</text>
+    <rect class="bx free" x="540" y="340" width="250" height="84" rx="9"/><text class="t" x="665" y="368"><tspan class="b" x="665">Transformer decoder</tspan><tspan x="665" dy="19">3 layers · 4 heads · width 128</tspan><tspan x="665" dy="19">queries cross-attend to tokens</tspan></text>
+    <rect class="bx free" x="540" y="452" width="250" height="40" rx="9"/><text class="t" x="665" y="477"><tspan class="b">512 learned queries</tspan></text>
+    <rect class="bx free" x="540" y="506" width="250" height="44" rx="9"/><text class="t" x="665" y="525"><tspan class="b">Anchor head + point MLP</tspan></text><text class="s" x="665" y="542">each query: anchor (u, v, depth) + 8 points</text>
+    <path class="ar" d="M500,291 H538"/><path class="ar" d="M665,314 V338"/><path class="ar up" d="M665,450 V426"/>
+    <path class="ar" d="M790,382 C812,382 812,528 792,528"/>
+
+    <!-- point assembly -->
+    <rect class="bx vis" x="830" y="60"  width="150" height="110" rx="9"/><text class="t" x="905" y="86"><tspan class="b" x="905">4,096 visible</tspan><tspan x="905" dy="18">foreground pixels</tspan><tspan x="905" dy="18">lifted with depth & K,</tspan><tspan x="905" dy="18">colour from clean RGB</tspan></text>
+    <rect class="bx anc" x="830" y="190" width="150" height="92" rx="9"/><text class="t" x="905" y="216"><tspan class="b" x="905">2,048 back</tspan><tspan x="905" dy="18">same rays, placed at</tspan><tspan x="905" dy="18">depth + thickness</tspan></text>
+    <rect class="bx free" x="830" y="400" width="150" height="92" rx="9"/><text class="t" x="905" y="426"><tspan class="b" x="905">2,048 hidden</tspan><tspan x="905" dy="18">sides, occluded parts</tspan><tspan x="905" dy="18">(4 points per query)</tspan></text>
+    <path class="ar" d="M790,66 C810,66 810,100 828,100"/><path class="ar" d="M790,118 C808,118 808,115 828,115"/>
+    <path class="ar" d="M790,222 C812,222 812,140 828,140"/><path class="ar" d="M790,170 C810,170 810,230 828,230"/>
+    <path class="ar" d="M790,528 C818,528 818,460 828,460"/>
+    <path class="ar dash" d="M905,170 V188"/><text class="s" x="912" y="183" text-anchor="start">front depth</text>
+
+    <!-- output -->
+    <rect class="bx out" x="1000" y="215" width="90" height="120" rx="10"/>
+    <text class="t o" x="1045" y="250"><tspan class="b" x="1045">8,192</tspan><tspan x="1045" dy="18">points</tspan><tspan x="1045" dy="24">x y z</tspan><tspan x="1045" dy="18">r g b</tspan></text>
+    <path class="ar" d="M980,115 C992,115 990,250 998,250"/><path class="ar" d="M980,236 C990,236 990,275 998,275"/><path class="ar" d="M980,446 C992,446 990,300 998,300"/>
+  </svg>
+  </div>
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>Design choices</h3>
+      <ul class="clean">
+        <li><b>Visible points are measured, not guessed.</b> Depth and mask are predicted at 64 × 64 and upsampled; 4,096 foreground pixels are back-projected with the camera intrinsics, with sub-pixel jitter so points do not sit on a grid.</li>
+        <li><b>The back is tied to the front.</b> The back-surface head predicts a non-negative thickness per pixel, so each back point lies on the same camera ray as a visible point, exactly where the ray leaves the object.</li>
+        <li><b>The rest is imagined.</b> 512 learned queries attend to image tokens and each places a small patch of points: the sides, the underside and parts hidden behind other objects.</li>
+        <li><b>Clean colours for every point.</b> The colour head denoises the input image; hidden points carry their own predicted RGB.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Parameters</h3>
+      <table class="params">
+        <tbody>
+          <tr><td>ResNet-18 encoder</td><td>11.2 M</td></tr>
+          <tr><td>Feature pyramid</td><td>0.7 M</td></tr>
+          <tr><td>Depth + mask heads</td><td>0.44 M</td></tr>
+          <tr><td>Back-surface head</td><td>0.22 M</td></tr>
+          <tr><td>Colour head</td><td>0.06 M</td></tr>
+          <tr><td>Transformer decoder + queries</td><td>0.88 M</td></tr>
+          <tr><td>Anchor head + point MLP</td><td>0.11 M</td></tr>
+          <tr><td><b>Total</b></td><td><b>13.6 M</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div></section>
+
+<section id="results"><div class="wrap">
+  <h2>Results</h2>
+  <p class="sub">Measured on 512 fixed test scenes from a separate random seed, never used for training or model selection. F-score counts a point as correct when it lies within 2% of the scene depth of the true surface (higher is better).</p>
+  <table id="results_table">
+    <thead><tr><th>Metric (test set)</th><th>Baseline (no back-surface head)</th><th>+ back-surface head, 2 M scenes</th><th>+ fine-tuning, 4 M scenes</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="note" id="results_note"></p>
+  <div class="two" style="margin-top:36px">
+    <div>
+      <h3>What improved</h3>
+      <ul class="clean">
+        <li><b>Thickness:</b> earlier versions produced a flat "shell" behind the visible surface. The back-surface head recovers how deep each object is, so side views fill in.</li>
+        <li><b>More data keeps helping:</b> going from 100 k to 2 M streamed scenes raised hidden-point F from 0.54 to 0.64; scores were still rising at the end.</li>
+        <li><b>Cleaner geometry overall:</b> front depth, Chamfer distance and colour error all improved together; nothing was traded away.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Limitations</h3>
+      <ul class="clean">
+        <li><b>Synthetic scenes only:</b> simple shapes on a ground plane; it has not been trained on real photos.</li>
+        <li><b>Whole-object depth errors:</b> when the model misjudges how far away an object is, the whole object shifts (see the failure examples above).</li>
+        <li><b>Crowded scenes are harder:</b> small, distant or partly hidden objects get fewer points and less accurate backs.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="viewer" class="alt"><div class="wrap">
+  <h2>Try your own scenes</h2>
+  <p class="sub">The repository includes an interactive desktop app (PyQt). Place objects on a top-down map, choose the camera angle and lighting, press <b>Run</b>, and the scene is rendered by the same simulator used for training and passed through the network. The 3D result appears next to the input image, with its score against the true shape.</p>
+  <div class="two">
+    <img class="shot" src="images/viewer.png" alt="Screenshot of the interactive scene viewer: a 2D map with objects, the rendered input image and the predicted 3D point cloud">
+    <div>
+<pre><code># GUI on your computer
+bash tools/run_viewer.sh --host user@gpu-server --remote-dir ~/2d-to-3d-model
+
+# or everything on one machine with the model installed
+bash tools/run_viewer.sh --python /path/to/python --project /path/to/2d-to-3d-model</code></pre>
+      <p class="note">The window opens at half the screen; press F11 (or ⌃⌘F on macOS) for full screen. The viewer sends the scene to a back end that holds the simulator and the trained network and returns the rendered image and predicted points in about two seconds.</p>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  Code: <a href="https://github.com/urielmalka/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image">github.com/urielmalka/3D-Point-Cloud-Reconstruction-from-a-Single-RGB-Image</a>
+</div></footer>
+
+<script src="assets/examples.js"></script>
+<script src="assets/results.js"></script>
+<script>
+const EX = window.EXAMPLES || [];
+const KIND = {0:[0.16,0.44,0.86],1:[0.55,0.35,0.75],2:[0.93,0.55,0.13],3:[0.96,0.75,0.35],9:[0.45,0.45,0.45]};
+const dark = () => matchMedia("(prefers-color-scheme:dark)").matches;
+function dec(b64, T){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new T(u.buffer)}
+
+/* ---------- tiny WebGL point renderer ---------- */
+const VS=`attribute vec3 p;attribute vec3 c;uniform mat3 R;uniform vec3 ctr;uniform float zm,ps,dist;varying vec3 vc;
+void main(){vec3 q=R*((p-ctr)/32768.0);q.y=-q.y;float z=q.z+dist;gl_Position=vec4(q.xy*2.1445*zm/z,(z-0.05)/20.0,1.0);gl_PointSize=ps/z*zm;vc=c;}`;
+const FS=`precision mediump float;varying vec3 vc;void main(){vec2 d=gl_PointCoord-0.5;if(dot(d,d)>0.25)discard;gl_FragColor=vec4(vc,1.0);}`;
+function makeView(cv){
+  const gl=cv.getContext("webgl",{antialias:true,premultipliedAlpha:false});
+  if(!gl)return null;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
+  return {cv,gl,pr,bp:gl.createBuffer(),bc:gl.createBuffer(),n:0,
+    u:{R:gl.getUniformLocation(pr,"R"),ctr:gl.getUniformLocation(pr,"ctr"),zm:gl.getUniformLocation(pr,"zm"),ps:gl.getUniformLocation(pr,"ps"),dist:gl.getUniformLocation(pr,"dist")},
+    a:{p:gl.getAttribLocation(pr,"p"),c:gl.getAttribLocation(pr,"c")}};
+}
+function setCloud(v, cloud, mode){
+  if(!v)return;
+  const gl=v.gl,q=dec(cloud.xyz,Int16Array),rgb=dec(cloud.rgb,Uint8Array),k=cloud.kind?dec(cloud.kind,Uint8Array):null;
+  const n=q.length/3,P=new Float32Array(q.length),C=new Float32Array(q.length);
+  for(let i=0;i<q.length;i++)P[i]=q[i];
+  for(let i=0;i<n;i++){
+    const c = mode==="kind" ? (k?KIND[k[i]]:KIND[9]) : [rgb[3*i]/255,rgb[3*i+1]/255,rgb[3*i+2]/255];
+    C[3*i]=c[0];C[3*i+1]=c[1];C[3*i+2]=c[2];
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,v.bp);gl.bufferData(gl.ARRAY_BUFFER,P,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,v.bc);gl.bufferData(gl.ARRAY_BUFFER,C,gl.STATIC_DRAW);v.n=n;
+}
+function rotM(yaw,pitch){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  return new Float32Array([cy,sp*sy,-cp*sy, 0,cp,sp, sy,-sp*cy,cp*cy]);}
+function drawView(v, st, ctr, dist, ps){
+  if(!v)return;
+  const gl=v.gl,cv=v.cv,dpr=devicePixelRatio||1,w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  gl.viewport(0,0,w,h);
+  const b=dark()?[0.12,0.12,0.11]:[1,1,1];gl.clearColor(b[0],b[1],b[2],1);
+  gl.enable(gl.DEPTH_TEST);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(v.pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER,v.bp);gl.enableVertexAttribArray(v.a.p);gl.vertexAttribPointer(v.a.p,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,v.bc);gl.enableVertexAttribArray(v.a.c);gl.vertexAttribPointer(v.a.c,3,gl.FLOAT,false,0,0);
+  gl.uniformMatrix3fv(v.u.R,false,rotM(st.yaw,st.pitch));gl.uniform3fv(v.u.ctr,ctr);
+  gl.uniform1f(v.u.zm,st.zoom*h/w);gl.uniform1f(v.u.dist,dist);gl.uniform1f(v.u.ps,ps*dpr*(w/420));
+  gl.drawArrays(gl.POINTS,0,v.n);
+}
+function dragOn(cv, st, redraw){
+  if(!cv)return;
+  let d=null;
+  cv.addEventListener("pointerdown",e=>{d=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);st.spin=false;st.onUser&&st.onUser()});
+  cv.addEventListener("pointermove",e=>{if(!d)return;st.yaw+=(e.clientX-d[0])*0.01;st.pitch=Math.max(-1.5,Math.min(1.5,st.pitch-(e.clientY-d[1])*0.01));d=[e.clientX,e.clientY];redraw()});
+  cv.addEventListener("pointerup",()=>d=null);
+  cv.addEventListener("wheel",e=>{e.preventDefault();st.zoom=Math.max(0.4,Math.min(5,st.zoom*Math.exp(-e.deltaY*0.0015)));redraw()},{passive:false});
+}
+/* camera geometry: positions are quantised into [-32768, 32767] over the example's box; the original
+   camera sits at the origin of the real coordinates. "dist" moves the eye back from the orbit centre. */
+function camInfo(ex){
+  const s=ex.scale/65535, c=ex.center;
+  const camQ=[(-ex.lo[0])/s-32768, (-ex.lo[1])/s-32768, (-ex.lo[2])/s-32768];
+  const depth=(c[2]-camQ[2])/32768;          // centre-to-camera distance in render units
+  return {orbitCtr:c, camQ, depth};
+}
+
+/* ---------- hero ---------- */
+const heroIdx = Math.max(0, EX.findIndex(e => /single/i.test(e.caption)) + 1 < EX.length ? 1 : 0);
+const hero = {v: makeView(document.getElementById("c_hero")), st:{yaw:0.6,pitch:0.25,zoom:1.0,spin:true}};
+function drawHero(){const ex=EX[heroIdx];if(!ex)return;const ci=camInfo(ex);drawView(hero.v,hero.st,ex.center,2.7,6);}
+if(EX.length){
+  setCloud(hero.v, EX[heroIdx].pred, "rgb");
+  document.getElementById("hero_img").src=EX[heroIdx].img;
+  dragOn(document.getElementById("c_hero"), hero.st, drawHero);
+  (function loop(){if(hero.st.spin){hero.st.yaw+=0.006}drawHero();requestAnimationFrame(loop)})();
+}
+
+/* ---------- gallery ---------- */
+const G = {pred:makeView(document.getElementById("c_pred")), gt:makeView(document.getElementById("c_gt")),
+           st:{yaw:0,pitch:0,zoom:1,spin:false}, cur:0, mode:"rgb", view:"cam"};
+function gDraw(){
+  const ex=EX[G.cur];if(!ex)return;const ci=camInfo(ex);
+  let ctr=ex.center, dist=Math.max(ci.depth*0.62,1.2);
+  if(G.view==="cam"){ctr=[ci.camQ[0],ci.camQ[1],ex.center[2]];dist=ci.depth;}
+  drawView(G.pred,G.st,ctr,dist,7);drawView(G.gt,G.st,ctr,dist,7);
+}
+let raf=0;const req=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;gDraw()})};
+function setView(v){
+  G.view=v;G.st.zoom=1;
+  if(v==="cam"){G.st.yaw=0;G.st.pitch=0}else if(v==="side"){G.st.yaw=Math.PI/2;G.st.pitch=0.12}else{G.st.yaw=0;G.st.pitch=1.45}
+  ["cam","side","top"].forEach(k=>document.getElementById("b_"+k).classList.toggle("on",k===v));req();
+}
+function legend(){
+  const L=document.getElementById("legend");
+  if(G.mode==="rgb"){L.innerHTML="Colours are the model's own predicted RGB for every point, including the hidden ones.";return}
+  L.innerHTML=[["var(--vis)","visible surface (from depth)"],["var(--anc)","back surface (thickness head)"],["var(--free)","other hidden surfaces (Transformer)"],["var(--gt)","ground truth"]]
+    .map(([c,t])=>`<span><i class="dot" style="background:${c}"></i>${t}</span>`).join("");
+}
+function show(i){
+  G.cur=i;const ex=EX[i];
+  document.getElementById("g_img").src=ex.img;
+  const f=x=>x==null?"–":x.toFixed(2);
+  document.getElementById("g_meta").innerHTML=`<b>${ex.caption}</b><br>Hidden-surface F-score <b>${f(ex.f_hid)}</b> · whole cloud <b>${f(ex.f_all)}</b>`;
+  setCloud(G.pred,ex.pred,G.mode);setCloud(G.gt,ex.gt,G.mode);
+  document.querySelectorAll(".thumb").forEach((t,j)=>t.classList.toggle("on",j===i));
+  legend();setView(G.view);
+}
+if(EX.length){
+  const T=document.getElementById("thumbs");
+  EX.forEach((ex,i)=>{const b=document.createElement("button");b.className="thumb";b.innerHTML=`<img src="${ex.img}" alt="${ex.caption}"><span>${ex.caption}</span>`;b.onclick=()=>show(i);T.appendChild(b)});
+  dragOn(document.getElementById("c_pred"),G.st,()=>{G.view="free";["cam","side","top"].forEach(k=>document.getElementById("b_"+k).classList.remove("on"));req()});
+  dragOn(document.getElementById("c_gt"),G.st,()=>{G.view="free";["cam","side","top"].forEach(k=>document.getElementById("b_"+k).classList.remove("on"));req()});
+  document.getElementById("b_cam").onclick=()=>setView("cam");
+  document.getElementById("b_side").onclick=()=>setView("side");
+  document.getElementById("b_top").onclick=()=>setView("top");
+  document.getElementById("b_rgb").onclick=()=>{G.mode="rgb";document.getElementById("b_rgb").classList.add("on");document.getElementById("b_kind").classList.remove("on");show(G.cur)};
+  document.getElementById("b_kind").onclick=()=>{G.mode="kind";document.getElementById("b_kind").classList.add("on");document.getElementById("b_rgb").classList.remove("on");show(G.cur)};
+  const sb=document.getElementById("b_spin");
+  sb.onclick=()=>{G.st.spin=!G.st.spin;sb.classList.toggle("on",G.st.spin);if(G.view==="cam")G.view="free";(function t(){if(!G.st.spin)return;G.st.yaw+=0.008;gDraw();requestAnimationFrame(t)})()};
+  G.st.onUser=()=>sb.classList.remove("on");
+  show(0);
+  addEventListener("resize",req);
+}
+
+/* ---------- results table ---------- */
+(function(){
+  const R=window.RESULTS;if(!R)return;
+  const tb=document.querySelector("#results_table tbody");
+  tb.innerHTML=R.rows.map(r=>{
+    const vals=r.v, ok=vals.filter(x=>x!=null), best=r.lower?Math.min(...ok):Math.max(...ok);
+    return `<tr><td>${r.name}</td>${vals.map(x=>`<td class="${x===best?"best":""}">${x==null?"…":x.toFixed(r.dp)}</td>`).join("")}</tr>`}).join("");
+  document.getElementById("results_note").textContent=R.note||"";
+  if(R.frames)document.getElementById("fact-frames").textContent=R.frames;
+})();
+</script>
+</body>
+</html>
