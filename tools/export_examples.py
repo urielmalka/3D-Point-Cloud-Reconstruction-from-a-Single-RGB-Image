@@ -7,7 +7,7 @@ Output:
                                  prediction and 8,192 ground-truth points (int16 positions, uint8 colours)
   docs/images/examples.png       README figure: input | prediction (camera view) | prediction (side) | truth (side)
   docs/images/example_<i>.png    the same, one row per example
-  docs/images/examples_readme.png  the first five non-failure rows
+  docs/images/examples_readme.png  the single-object rows (multi-object scenes are too small at README size)
 
     python tools/export_examples.py --pred preds.npz --frames data/test --csv per_frame_test.csv \
         --pick frame_0422:"single object" frame_0323:"three objects" ...
@@ -129,7 +129,7 @@ def main() -> None:
     for k, f in enumerate(figs):
         Image.fromarray(np.concatenate([np.asarray(im), f], 0)).save(d / f"images/example_{k + 1}.png", optimize=True)
     Image.fromarray(np.concatenate([np.asarray(im)] + figs, 0)).save(d / "images/examples.png", optimize=True)
-    good = [f for f, e in zip(figs, out) if "failure" not in e["caption"].lower()][:5]
+    good = [f for f, e in zip(figs, out) if e["caption"].lower().startswith("single")][:3]  # readable at README size
     Image.fromarray(np.concatenate([np.asarray(im)] + good, 0)).save(d / "images/examples_readme.png", optimize=True)
     print(f"{len(out)} examples -> {d / 'assets/examples.js'} ({(d / 'assets/examples.js').stat().st_size // 1024} KB)")
 
