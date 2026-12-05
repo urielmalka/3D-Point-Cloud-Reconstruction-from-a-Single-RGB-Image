@@ -505,7 +505,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 score = "" if c["dev_f_hid"] is None else f"  ·  dev hidden F {c['dev_f_hid']:.3f}"
                 self.ckpt_box.addItem(f"{'★ ' if i == 0 else ''}{c['label']}{score}", c["path"])
             if not r["checkpoints"]:
-                self.statusBar().showMessage("no checkpoint found: put a trained model at checkpoints/best.pt")
+                self.statusBar().showMessage("no checkpoint found: put a trained model at model/USee3D.pt")
             return
         self.busy = False
         self.run_btn.setText("▶  Run"); self.scene_changed()
@@ -589,7 +589,7 @@ def main() -> None:
                     help="the project folder on the ssh host (model/, simulation/, tools/scene_worker.py)")
     ap.add_argument("--remote-python", default=".venv/bin/python", help="python on the ssh host, relative to --remote-dir")
     ap.add_argument("--python", default=sys.executable, help="python with torch for the local worker")
-    ap.add_argument("--project", default=str(ROOT), help="local mode: the project folder with model/, simulation/ and checkpoints/")
+    ap.add_argument("--project", default=str(ROOT), help="local mode: the project folder with model/ (code + .pt), simulation/")
     ap.add_argument("--full-screen", action="store_true", help="start in full screen (F11 / Ctrl+Cmd+F toggles)")
     ap.add_argument("--snapshot", help="test mode: run one random scene, save a screenshot here, quit")
     ap.add_argument("--size", help="test mode: window size WxH instead of 50%% of the screen")

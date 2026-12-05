@@ -58,7 +58,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("image", type=Path)
     ap.add_argument("--out", type=Path, help="output .ply (default: next to the image)")
-    ap.add_argument("--ckpt", type=Path, default=ROOT / "checkpoints" / "best.pt")
+    ap.add_argument("--ckpt", type=Path, default=ROOT / "model" / "USee3D.pt")
     ap.add_argument("--fov", type=float, default=50.0, help="vertical field of view of the camera, degrees")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()

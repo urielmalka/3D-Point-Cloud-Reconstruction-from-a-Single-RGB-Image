@@ -7,7 +7,7 @@ request per line on stdin:
 renders it with the simulator (sim --scene, the same renderer as training), runs the
 network exactly as at test time (train.FrameDataset with the fixed per-frame sensor noise, train.evaluate),
 and writes one JSON reply per line on stdout with base64 arrays.
-    {"cmd": "checkpoints"} lists the available checkpoints: checkpoints/*.pt (best.pt first), plus the
+    {"cmd": "checkpoints"} lists the available checkpoints: model/*.pt (USee3D.pt first), plus the
     period checkpoints of training runs under runs/ with their dev hidden-point F from the train log.
 Nothing is written outside a temporary folder that is deleted after every request.
 """
@@ -24,7 +24,7 @@ import tempfile
 import time
 from pathlib import Path
 
-# The project folder holds model/ (train.py, 2dTo3dModel.py), simulation/ (the built simulator), checkpoints/
+# The project folder holds model/ (train.py, 2dTo3dModel.py), simulation/ (the built simulator), model/*.pt
 # and runs/. Default: the folder above tools/; override with --project DIR.
 ROOT = Path(sys.argv[sys.argv.index("--project") + 1]).expanduser().resolve() if "--project" in sys.argv \
     else Path(__file__).resolve().parents[1]
@@ -59,8 +59,8 @@ def b64(a: np.ndarray) -> str:
 def checkpoints() -> list[dict]:
     """Available checkpoints, best first."""
     out = []
-    for ck in sorted((ROOT / "checkpoints").glob("*.pt"), key=lambda p: (p.name != "best.pt", p.name)):
-        out.append({"path": str(ck), "label": f"checkpoints/{ck.name}", "dev_f_hid": None})
+    for ck in sorted((ROOT / "model").glob("*.pt"), key=lambda p: (p.name != "USee3D.pt", p.name)):
+        out.append({"path": str(ck), "label": f"model/{ck.name}", "dev_f_hid": None})
     runs = []  # training runs: dev hidden-point F on the 256 dev frames from the train log
     for d in sorted(RUNS.glob("*")) if RUNS.exists() else []:
         log = d / "train.log"
@@ -94,7 +94,7 @@ def run(req: dict) -> dict:
     t0 = time.time()
     cks = checkpoints()
     if not req.get("ckpt") and not cks:
-        return {"ok": False, "error": "no checkpoint found: put a trained model at checkpoints/best.pt"}
+        return {"ok": False, "error": "no checkpoint found: put a trained model at model/USee3D.pt"}
     ck = req.get("ckpt") or cks[0]["path"]
     dev = pick_device(req.get("device", "auto"))
     key = (ck, str(dev))

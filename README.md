@@ -67,7 +67,7 @@ Measured on 512 fixed test scenes from a separate random seed, never used for tr
 
 ## Pretrained model
 
-`checkpoints/best.pt` (55 MB) is the final model from the results table. It was trained on 2 M + 2 M streamed scenes and has 13.6 M parameters. The network definition is in `model/2dTo3dModel.py`.
+`model/USee3D.pt` (55 MB) is the final model, **USee3D**, from the results table. It was trained on 2 M + 2 M streamed scenes and has 13.6 M parameters. The network definition is in `model/2dTo3dModel.py`.
 
 ```bash
 pip install -r requirements.txt
@@ -84,7 +84,7 @@ To use it in Python:
 ```python
 from predict import load_model, load_image
 import torch, math
-model = load_model("checkpoints/best.pt", torch.device("cpu"))
+model = load_model("model/USee3D.pt", torch.device("cpu"))
 f = 128 / math.tan(math.radians(25))                       # 50° vertical field of view
 K = torch.tensor([[[f, 0, 128], [0, f, 128], [0, 0, 1]]])
 points = model(load_image("my_image.png"), K)[0]           # [8192, 6] = x y z r g b
@@ -104,7 +104,7 @@ The window opens at 50% × 50% of the screen. Drag the dividers between the pane
 
 ### Running it
 
-The viewer is a front end. Rendering and inference happen in a back end (`tools/scene_worker.py`) that needs the scene simulator and the training code, which are not part of this repository, plus a checkpoint such as `checkpoints/best.pt`. The back end can run on a GPU server, with the GUI on your own computer:
+The viewer is a front end. Rendering and inference happen in a back end (`tools/scene_worker.py`) that needs the scene simulator and the training code, which are not part of this repository, plus a checkpoint such as `model/USee3D.pt`. The back end can run on a GPU server, with the GUI on your own computer:
 
 ```bash
 # GUI on this computer, back end on a server over ssh
@@ -114,12 +114,12 @@ bash tools/run_viewer.sh --host user@gpu-server --remote-dir ~/2d-to-3d-model
 bash tools/run_viewer.sh --python /path/to/python-with-torch --project /path/to/2d-to-3d-model
 ```
 
-`run_viewer.sh` creates `tools/.venv` with the GUI packages (`PyQt6`, `pyqtgraph`, `PyOpenGL`, `numpy`) on first use. The back-end folder must contain `model/` (the network and `train.py`), the built simulator (`simulation/build/sim`) and a checkpoint in `checkpoints/*.pt` or under `runs/`, plus a copy of `tools/scene_worker.py`. The **Network** menu lists the available checkpoints, best first.
+`run_viewer.sh` creates `tools/.venv` with the GUI packages (`PyQt6`, `pyqtgraph`, `PyOpenGL`, `numpy`) on first use. The back-end folder must contain `model/` (the network and `train.py`), the built simulator (`simulation/build/sim`) and a checkpoint (`model/*.pt`, or period checkpoints under `runs/`), plus a copy of `tools/scene_worker.py`. The **Network** menu lists the available checkpoints, best first.
 
 ## Repository layout
 
 ```
-checkpoints/best.pt       pretrained model (55 MB)
+model/USee3D.pt           pretrained model (55 MB)
 model/2dTo3dModel.py      network definition
 predict.py                image -> colored point cloud (.ply)
 requirements.txt          dependencies of predict.py
